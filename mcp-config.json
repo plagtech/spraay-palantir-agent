@@ -1,0 +1,28 @@
+{
+  "mcpServers": {
+    "palantir-omcp": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "palantir-mcp",
+        "--foundry-api-url",
+        "https://<enrollment>.palantirfoundry.com"
+      ],
+      "env": {
+        "FOUNDRY_TOKEN": "<your-foundry-token>"
+      }
+    },
+    "spraay-x402": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@plagtech/spraay-x402-mcp"
+      ],
+      "env": {
+        "SPRAAY_GATEWAY_URL": "https://gateway.spraay.app"
+      }
+    }
+  }
+}

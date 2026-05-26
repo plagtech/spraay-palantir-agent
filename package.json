@@ -1,0 +1,42 @@
+{
+  "name": "spraay-palantir-agent",
+  "version": "1.0.0",
+  "description": "Multi-MCP agent integration: Palantir Foundry OMCP + Spraay x402 batch payments",
+  "main": "src/agent.ts",
+  "scripts": {
+    "payroll": "ts-node examples/batch-payroll.ts",
+    "invoices": "ts-node examples/vendor-settlement.ts",
+    "milestones": "ts-node examples/supply-chain-payment.ts",
+    "demo:all": "npm run payroll && npm run invoices && npm run milestones",
+    "build": "tsc",
+    "lint": "eslint src/ examples/"
+  },
+  "keywords": [
+    "palantir",
+    "palantir-foundry",
+    "mcp",
+    "model-context-protocol",
+    "x402",
+    "spraay",
+    "batch-payments",
+    "usdc",
+    "crypto-payments",
+    "ai-agents",
+    "agentic-ai",
+    "ontology",
+    "omcp"
+  ],
+  "author": "plagtech",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/plagtech/spraay-palantir-agent"
+  },
+  "dependencies": {
+    "typescript": "^5.4.0"
+  },
+  "devDependencies": {
+    "ts-node": "^10.9.2",
+    "@types/node": "^20.11.0"
+  }
+}
