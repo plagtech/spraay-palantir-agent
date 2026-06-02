@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spraay × Palantir — Multi-MCP Agent Payment Demo</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0c10;
+  --bg-card: #12151c;
+  --bg-card-alt: #181c25;
+  --border: #252a36;
+  --border-active: #3d4560;
+  --text: #e2e6ef;
+  --text-dim: #7a8299;
+  --text-muted: #4a5068;
+  --accent-spraay: #3b9eff;
+  --accent-palantir: #1ce8b5;
+  --accent-agent: #f59e0b;
+  --accent-success: #22c55e;
+  --accent-error: #ef4444;
+  --accent-purple: #a78bfa;
+  --glow-spraay: rgba(59, 158, 255, 0.15);
+  --glow-palantir: rgba(28, 232, 181, 0.15);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'DM Sans', sans-serif;
+  overflow-x: hidden;
+}
+
+.grain {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  opacity: 0.03; pointer-events: none; z-index: 999;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+}
+
+header {
+  padding: 32px 40px 24px;
+  display: flex; align-items: center; justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+  position: relative;
+}
+
+header::after {
+  content: '';
+  position: absolute; bottom: -1px; left: 0; width: 100%;
+  height: 1px;
+  background: linear-gradient(90deg, var(--accent-palantir), var(--accent-spraay), var(--accent-palantir));
+  opacity: 0.4;
+}
+
+.logo-area {
+  display: flex; align-items: center; gap: 16px;
+}
+
+.logo-area h1 {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 18px; font-weight: 600;
+  letter-spacing: -0.5px;
+}
+
+.logo-area h1 span.palantir { color: var(--accent-palantir); }
+.logo-area h1 span.spraay { color: var(--accent-spraay); }
+.logo-area h1 span.dim { color: var(--text-muted); }
+
+.badge {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; padding: 4px 10px;
+  background: rgba(59, 158, 255, 0.1);
+  border: 1px solid rgba(59, 158, 255, 0.25);
+  border-radius: 4px; color: var(--accent-spraay);
+  letter-spacing: 1px; text-transform: uppercase;
+}
+
+.container { max-width: 1200px; margin: 0 auto; padding: 32px 40px; }
+
+/* ─── Workflow Selector ────────────────── */
+.workflow-tabs {
+  display: flex; gap: 8px; margin-bottom: 28px;
+}
+
+.workflow-tab {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px; padding: 10px 20px;
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: 6px; color: var(--text-dim);
+  cursor: pointer; transition: all 0.2s;
+  letter-spacing: 0.5px;
+}
+
+.workflow-tab:hover { border-color: var(--border-active); color: var(--text); }
+.workflow-tab.active {
+  background: rgba(59, 158, 255, 0.08);
+  border-color: var(--accent-spraay);
+  color: var(--accent-spraay);
+}
+
+/* ─── Pipeline Visualization ───────────── */
+.pipeline {
+  display: grid;
+  grid-template-columns: 1fr 40px 1fr 40px 1fr 40px 1fr;
+  align-items: stretch;
+  margin-bottom: 32px;
+  gap: 0;
+}
+
+.pipeline-node {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 20px;
+  position: relative;
+  transition: all 0.4s ease;
+  min-height: 90px;
+  display: flex; flex-direction: column; justify-content: center;
+}
+
+.pipeline-node.active {
+  border-color: var(--accent-spraay);
+  box-shadow: 0 0 20px var(--glow-spraay);
+}
+
+.pipeline-node.done {
+  border-color: var(--accent-success);
+  box-shadow: 0 0 12px rgba(34, 197, 94, 0.1);
+}
+
+.pipeline-node .node-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px; text-transform: uppercase;
+  letter-spacing: 1.5px; color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.pipeline-node.active .node-label { color: var(--accent-spraay); }
+.pipeline-node.done .node-label { color: var(--accent-success); }
+
+.pipeline-node .node-title {
+  font-size: 14px; font-weight: 600; color: var(--text);
+}
+
+.pipeline-node .node-sub {
+  font-size: 11px; color: var(--text-dim); margin-top: 4px;
+}
+
+.pipeline-arrow {
+  display: flex; align-items: center; justify-content: center;
+  color: var(--text-muted);
+  font-size: 18px;
+  transition: color 0.3s;
+}
+
+.pipeline-arrow.active { color: var(--accent-spraay); }
+.pipeline-arrow.done { color: var(--accent-success); }
+
+/* ─── Data Panels ──────────────────────── */
+.panels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-bottom: 28px;
+}
+
+.panel {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.panel-header {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+
+.panel-header h3 {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px; text-transform: uppercase;
+  letter-spacing: 1.5px; color: var(--text-dim);
+}
+
+.panel-header .count {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px; color: var(--accent-spraay);
+}
+
+.panel-body { padding: 16px 20px; }
+
+/* ─── Data Table ───────────────────────── */
+.data-table {
+  width: 100%; border-collapse: collapse;
+}
+
+.data-table th {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px; text-transform: uppercase;
+  letter-spacing: 1px; color: var(--text-muted);
+  text-align: left; padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.data-table td {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px; padding: 10px 8px;
+  border-bottom: 1px solid rgba(37, 42, 54, 0.5);
+  color: var(--text);
+}
+
+.data-table tr { transition: background 0.3s; }
+.data-table tr.processing { background: rgba(59, 158, 255, 0.05); }
+.data-table tr.settled { background: rgba(34, 197, 94, 0.04); }
+
+.chain-badge {
+  font-size: 10px; padding: 2px 8px;
+  border-radius: 3px;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.chain-badge.base { background: rgba(59, 158, 255, 0.12); color: var(--accent-spraay); }
+.chain-badge.polygon { background: rgba(167, 139, 250, 0.12); color: var(--accent-purple); }
+.chain-badge.ethereum { background: rgba(255, 255, 255, 0.08); color: #bbb; }
+
+.status-dot {
+  display: inline-block; width: 6px; height: 6px;
+  border-radius: 50%; margin-right: 6px;
+}
+
+.status-dot.pending { background: var(--text-muted); }
+.status-dot.processing { background: var(--accent-spraay); animation: pulse 1s infinite; }
+.status-dot.confirmed { background: var(--accent-success); }
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
+.amount { color: var(--accent-success); }
+.tx-hash {
+  color: var(--text-dim); font-size: 10px;
+  max-width: 120px; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* ─── Settlement Report ────────────────── */
+.settlement-report {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.report-header {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 10px;
+}
+
+.report-header h3 {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px; text-transform: uppercase;
+  letter-spacing: 1.5px; color: var(--text-dim);
+}
+
+.report-body { padding: 20px; }
+
+.report-stats {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  gap: 16px; margin-bottom: 20px;
+}
+
+.stat-card {
+  background: var(--bg-card-alt);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 16px;
+  text-align: center;
+  transition: all 0.4s;
+}
+
+.stat-card.highlight {
+  border-color: var(--accent-success);
+  box-shadow: 0 0 15px rgba(34, 197, 94, 0.08);
+}
+
+.stat-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px; text-transform: uppercase;
+  letter-spacing: 1.5px; color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+.stat-value {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 22px; font-weight: 700;
+  color: var(--text);
+}
+
+.stat-value.green { color: var(--accent-success); }
+.stat-value.blue { color: var(--accent-spraay); }
+
+/* ─── Log Console ──────────────────────── */
+.log-console {
+  background: #0d0f14;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 16px;
+  max-height: 220px;
+  overflow-y: auto;
+  margin-top: 16px;
+}
+
+.log-line {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px; line-height: 1.8;
+  color: var(--text-dim);
+  animation: fadeIn 0.3s ease;
+}
+
+.log-line .tag-omcp { color: var(--accent-palantir); }
+.log-line .tag-agent { color: var(--accent-agent); }
+.log-line .tag-spraay { color: var(--accent-spraay); }
+.log-line .tag-success { color: var(--accent-success); }
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ─── Run Button ───────────────────────── */
+.actions {
+  display: flex; gap: 12px; align-items: center;
+  margin-bottom: 28px;
+}
+
+.run-btn {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px; font-weight: 600;
+  padding: 12px 28px;
+  background: linear-gradient(135deg, var(--accent-spraay), #2563eb);
+  color: white; border: none; border-radius: 6px;
+  cursor: pointer; letter-spacing: 0.5px;
+  transition: all 0.2s;
+  box-shadow: 0 4px 15px rgba(59, 158, 255, 0.25);
+}
+
+.run-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(59, 158, 255, 0.35); }
+.run-btn:disabled {
+  opacity: 0.5; cursor: not-allowed;
+  transform: none; box-shadow: none;
+}
+
+.run-status {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px; color: var(--text-dim);
+}
+
+/* ─── Chain Summary Bars ───────────────── */
+.chain-summary {
+  display: flex; gap: 12px; margin-top: 16px;
+}
+
+.chain-bar {
+  flex: 1;
+  background: var(--bg-card-alt);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 14px 16px;
+  transition: all 0.4s;
+}
+
+.chain-bar.settled {
+  border-color: var(--accent-success);
+}
+
+.chain-bar-name {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; text-transform: uppercase;
+  letter-spacing: 1px; color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.chain-bar-amount {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 16px; font-weight: 700;
+  color: var(--text);
+}
+
+.chain-bar-tx {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px; color: var(--text-muted);
+  margin-top: 4px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* ─── Footer ───────────────────────────── */
+footer {
+  border-top: 1px solid var(--border);
+  padding: 20px 40px;
+  display: flex; justify-content: space-between; align-items: center;
+}
+
+footer a {
+  color: var(--accent-spraay);
+  text-decoration: none;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+}
+
+footer .muted {
+  font-size: 11px; color: var(--text-muted);
+  font-family: 'JetBrains Mono', monospace;
+}
+
+@media (max-width: 768px) {
+  header { padding: 20px; }
+  .container { padding: 20px; }
+  .pipeline { grid-template-columns: 1fr; gap: 8px; }
+  .pipeline-arrow { transform: rotate(90deg); padding: 4px 0; }
+  .panels { grid-template-columns: 1fr; }
+  .report-stats { grid-template-columns: repeat(2, 1fr); }
+  .workflow-tabs { flex-wrap: wrap; }
+}
+</style>
+</head>
+<body>
+<div class="grain"></div>
+
+<header>
+  <div class="logo-area">
+    <h1>
+      <span class="palantir">Palantir</span>
+      <span class="dim"> × </span>
+      <span class="spraay">Spraay</span>
+      <span class="dim"> — Multi-MCP Agent Payments</span>
+    </h1>
+  </div>
+  <div class="badge">Live Demo</div>
+</header>
+
+<div class="container">
+
+  <!-- Workflow Tabs -->
+  <div class="workflow-tabs">
+    <button class="workflow-tab active" onclick="selectWorkflow('payroll')">Batch Payroll</button>
+    <button class="workflow-tab" onclick="selectWorkflow('invoices')">Vendor Invoices</button>
+    <button class="workflow-tab" onclick="selectWorkflow('milestones')">Supply Chain</button>
+  </div>
+
+  <!-- Pipeline Steps -->
+  <div class="pipeline">
+    <div class="pipeline-node" id="step-1">
+      <div class="node-label">Step 1 · Palantir OMCP</div>
+      <div class="node-title">Read Ontology</div>
+      <div class="node-sub" id="step-1-sub">Query approved records</div>
+    </div>
+    <div class="pipeline-arrow" id="arrow-1">→</div>
+    <div class="pipeline-node" id="step-2">
+      <div class="node-label">Step 2 · Agent</div>
+      <div class="node-title">Decide & Group</div>
+      <div class="node-sub" id="step-2-sub">Group by chain preference</div>
+    </div>
+    <div class="pipeline-arrow" id="arrow-2">→</div>
+    <div class="pipeline-node" id="step-3">
+      <div class="node-label">Step 3 · Spraay x402</div>
+      <div class="node-title">Batch Settle</div>
+      <div class="node-sub" id="step-3-sub">USDC across 13+ chains</div>
+    </div>
+    <div class="pipeline-arrow" id="arrow-3">→</div>
+    <div class="pipeline-node" id="step-4">
+      <div class="node-label">Step 4 · Palantir OMCP</div>
+      <div class="node-title">Write Receipt</div>
+      <div class="node-sub" id="step-4-sub">Record tx in ontology</div>
+    </div>
+  </div>
+
+  <!-- Actions -->
+  <div class="actions">
+    <button class="run-btn" id="runBtn" onclick="runDemo()">▶ Run Agent Workflow</button>
+    <span class="run-status" id="runStatus">Ready</span>
+  </div>
+
+  <!-- Data Panels -->
+  <div class="panels">
+    <div class="panel">
+      <div class="panel-header">
+        <h3>Ontology Records</h3>
+        <span class="count" id="recordCount">—</span>
+      </div>
+      <div class="panel-body">
+        <table class="data-table">
+          <thead><tr>
+            <th>Status</th><th>Recipient</th><th>Chain</th><th>Amount</th><th>Tx</th>
+          </tr></thead>
+          <tbody id="dataBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <h3>Agent Log</h3>
+        <span class="count" id="logCount">0 events</span>
+      </div>
+      <div class="panel-body">
+        <div class="log-console" id="logConsole"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settlement Report -->
+  <div class="settlement-report" id="reportSection" style="opacity:0.3">
+    <div class="report-header">
+      <h3>Settlement Report</h3>
+    </div>
+    <div class="report-body">
+      <div class="report-stats">
+        <div class="stat-card" id="stat-recipients">
+          <div class="stat-label">Recipients</div>
+          <div class="stat-value" id="statRecipients">—</div>
+        </div>
+        <div class="stat-card" id="stat-total">
+          <div class="stat-label">Total Settled</div>
+          <div class="stat-value green" id="statTotal">—</div>
+        </div>
+        <div class="stat-card" id="stat-chains">
+          <div class="stat-label">Chains</div>
+          <div class="stat-value blue" id="statChains">—</div>
+        </div>
+        <div class="stat-card" id="stat-time">
+          <div class="stat-label">Settlement Time</div>
+          <div class="stat-value" id="statTime">—</div>
+        </div>
+      </div>
+      <div class="chain-summary" id="chainSummary"></div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <a href="https://github.com/plagtech/spraay-palantir-agent" target="_blank">github.com/plagtech/spraay-palantir-agent</a>
+  <span class="muted">x402 protocol · gateway.spraay.app</span>
+</footer>
+
+<script>
+// ─── Data ───────────────────────────────────────
+const WORKFLOWS = {
+  payroll: {
+    label: 'Batch Payroll',
+    stepSubs: [
+      'Query PayrollRecord (status: approved)',
+      'Group 5 employees by chain',
+      'Settle 3 batches via gateway.spraay.app',
+      'Write tx hashes to PayrollRecord objects'
+    ],
+    records: [
+      { name: 'Alice Chen', chain: 'base', amount: 8500 },
+      { name: 'Bob Martinez', chain: 'base', amount: 7200 },
+      { name: 'Carol Nakamura', chain: 'polygon', amount: 9100 },
+      { name: 'David Park', chain: 'base', amount: 6800 },
+      { name: 'Elena Volkov', chain: 'ethereum', amount: 11200 },
+    ]
+  },
+  invoices: {
+    label: 'Vendor Invoices',
+    stepSubs: [
+      'Query Invoice (status: approved, due < 60d)',
+      'Group 4 invoices by vendor chain',
+      'Settle 3 batches via gateway.spraay.app',
+      'Write tx hashes to Invoice objects'
+    ],
+    records: [
+      { name: 'Acme Manufacturing', chain: 'base', amount: 45000 },
+      { name: 'GlobalParts Ltd', chain: 'polygon', amount: 12800 },
+      { name: 'TechSupply Co', chain: 'base', amount: 3200 },
+      { name: 'Nordic Components AB', chain: 'ethereum', amount: 87500 },
+    ]
+  },
+  milestones: {
+    label: 'Supply Chain',
+    stepSubs: [
+      'Query SupplyChainOrder (milestone: verified)',
+      'Match 2 verified milestones',
+      'Release milestone payments via Spraay',
+      'Update Milestone objects with tx hashes'
+    ],
+    records: [
+      { name: 'Acme — Prototype Delivery (30%)', chain: 'base', amount: 45000 },
+      { name: 'GlobalParts — Material Sourcing (25%)', chain: 'polygon', amount: 20000 },
+    ]
+  }
+};
+
+let currentWorkflow = 'payroll';
+let running = false;
+let logCount = 0;
+
+// ─── UI Helpers ─────────────────────────────────
+
+function selectWorkflow(key) {
+  if (running) return;
+  currentWorkflow = key;
+  document.querySelectorAll('.workflow-tab').forEach((t, i) => {
+    t.classList.toggle('active', ['payroll','invoices','milestones'][i] === key);
+  });
+  resetUI();
+}
+
+function resetUI() {
+  const wf = WORKFLOWS[currentWorkflow];
+  logCount = 0;
+
+  // Reset pipeline
+  for (let i = 1; i <= 4; i++) {
+    const node = document.getElementById(`step-${i}`);
+    node.classList.remove('active', 'done');
+    document.getElementById(`step-${i}-sub`).textContent = wf.stepSubs[i-1];
+  }
+  for (let i = 1; i <= 3; i++) {
+    document.getElementById(`arrow-${i}`).classList.remove('active', 'done');
+  }
+
+  // Populate table
+  const body = document.getElementById('dataBody');
+  body.innerHTML = wf.records.map(r => `
+    <tr id="row-${r.name.replace(/[^a-zA-Z]/g,'')}">
+      <td><span class="status-dot pending"></span>Pending</td>
+      <td>${r.name}</td>
+      <td><span class="chain-badge ${r.chain}">${r.chain}</span></td>
+      <td class="amount">$${r.amount.toLocaleString()}</td>
+      <td class="tx-hash">—</td>
+    </tr>
+  `).join('');
+  document.getElementById('recordCount').textContent = `${wf.records.length} records`;
+
+  // Reset log
+  document.getElementById('logConsole').innerHTML = '';
+  document.getElementById('logCount').textContent = '0 events';
+
+  // Reset report
+  document.getElementById('reportSection').style.opacity = '0.3';
+  ['statRecipients','statTotal','statChains','statTime'].forEach(id =>
+    document.getElementById(id).textContent = '—'
+  );
+  document.getElementById('chainSummary').innerHTML = '';
+  document.querySelectorAll('.stat-card').forEach(c => c.classList.remove('highlight'));
+
+  document.getElementById('runBtn').disabled = false;
+  document.getElementById('runStatus').textContent = 'Ready';
+}
+
+function addLog(tag, text) {
+  logCount++;
+  const console = document.getElementById('logConsole');
+  const line = document.createElement('div');
+  line.className = 'log-line';
+  const tagClass = {OMCP:'tag-omcp', Agent:'tag-agent', Spraay:'tag-spraay', '✓':'tag-success'}[tag] || 'tag-agent';
+  line.innerHTML = `<span class="${tagClass}">[${tag}]</span> ${text}`;
+  console.appendChild(line);
+  console.scrollTop = console.scrollHeight;
+  document.getElementById('logCount').textContent = `${logCount} events`;
+}
+
+function setStep(n, state) {
+  const node = document.getElementById(`step-${n}`);
+  node.classList.remove('active', 'done');
+  if (state) node.classList.add(state);
+  if (n > 1) {
+    const arrow = document.getElementById(`arrow-${n-1}`);
+    arrow.classList.remove('active', 'done');
+    if (state) arrow.classList.add(state);
+  }
+}
+
+function generateTxHash() {
+  const chars = '0123456789abcdef';
+  let h = '0x';
+  for (let i = 0; i < 64; i++) h += chars[Math.floor(Math.random() * 16)];
+  return h;
+}
+
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ─── Main Demo Runner ───────────────────────────
+
+async function runDemo() {
+  if (running) return;
+  running = true;
+  resetUI();
+  const wf = WORKFLOWS[currentWorkflow];
+  const btn = document.getElementById('runBtn');
+  btn.disabled = true;
+  document.getElementById('runStatus').textContent = 'Running...';
+  const startTime = Date.now();
+
+  // Step 1: OMCP Read
+  setStep(1, 'active');
+  addLog('OMCP', `Connecting to Palantir Foundry ontology...`);
+  await delay(600);
+  addLog('OMCP', `searchObjects("${currentWorkflow === 'payroll' ? 'PayrollRecord' : currentWorkflow === 'invoices' ? 'Invoice' : 'SupplyChainOrder'}", { status: "${currentWorkflow === 'milestones' ? 'verified' : 'approved'}" })`);
+  await delay(800);
+  addLog('OMCP', `Found ${wf.records.length} records matching filter`);
+  await delay(400);
+  setStep(1, 'done');
+
+  // Step 2: Agent Decision
+  setStep(2, 'active');
+  const chains = [...new Set(wf.records.map(r => r.chain))];
+  addLog('Agent', `Processing ${wf.records.length} records...`);
+  await delay(500);
+  addLog('Agent', `Grouping by chain preference: ${chains.join(', ')}`);
+  await delay(400);
+
+  const chainGroups = {};
+  wf.records.forEach(r => {
+    if (!chainGroups[r.chain]) chainGroups[r.chain] = [];
+    chainGroups[r.chain].push(r);
+  });
+  for (const [chain, group] of Object.entries(chainGroups)) {
+    const total = group.reduce((s, r) => s + r.amount, 0);
+    addLog('Agent', `${chain}: ${group.length} recipients → $${total.toLocaleString()} USDC`);
+    await delay(300);
+  }
+  setStep(2, 'done');
+
+  // Step 3: Spraay Settlement
+  setStep(3, 'active');
+  addLog('Spraay', `Connecting to gateway.spraay.app (x402 protocol)...`);
+  await delay(600);
+
+  const txResults = {};
+  for (const [chain, group] of Object.entries(chainGroups)) {
+    const total = group.reduce((s, r) => s + r.amount, 0);
+    addLog('Spraay', `Batch payment: ${chain} · ${group.length} recipients · $${total.toLocaleString()}`);
+
+    // Mark rows as processing
+    group.forEach(r => {
+      const rowId = `row-${r.name.replace(/[^a-zA-Z]/g,'')}`;
+      const row = document.getElementById(rowId);
+      if (row) {
+        row.classList.add('processing');
+        row.querySelector('td').innerHTML = '<span class="status-dot processing"></span>Settling...';
+      }
+    });
+    await delay(900);
+
+    const tx = generateTxHash();
+    txResults[chain] = { tx, total, count: group.length };
+    addLog('✓', `Confirmed on ${chain}: ${tx.slice(0, 18)}...`);
+
+    // Mark rows as settled
+    group.forEach(r => {
+      const rowId = `row-${r.name.replace(/[^a-zA-Z]/g,'')}`;
+      const row = document.getElementById(rowId);
+      if (row) {
+        row.classList.remove('processing');
+        row.classList.add('settled');
+        row.querySelector('td').innerHTML = '<span class="status-dot confirmed"></span>Settled';
+        row.querySelector('.tx-hash').textContent = tx.slice(0, 16) + '...';
+      }
+    });
+    await delay(400);
+  }
+  setStep(3, 'done');
+
+  // Step 4: Write back
+  setStep(4, 'active');
+  for (const [chain, data] of Object.entries(txResults)) {
+    addLog('OMCP', `executeAction("RecordSettlement", { chain: "${chain}", txHash: "${data.tx.slice(0,18)}..." })`);
+    await delay(500);
+  }
+  addLog('✓', `All ${Object.keys(txResults).length} settlements recorded in ontology`);
+  await delay(300);
+  setStep(4, 'done');
+
+  // Show report
+  const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+  const totalAmount = wf.records.reduce((s, r) => s + r.amount, 0);
+
+  document.getElementById('reportSection').style.opacity = '1';
+  await delay(200);
+
+  const animateValue = (id, val, prefix = '') => {
+    const el = document.getElementById(id);
+    el.textContent = prefix + val;
+    el.parentElement.classList.add('highlight');
+  };
+
+  animateValue('statRecipients', wf.records.length);
+  await delay(150);
+  animateValue('statTotal', `$${totalAmount.toLocaleString()}`);
+  await delay(150);
+  animateValue('statChains', chains.length);
+  await delay(150);
+  animateValue('statTime', `${elapsed}s`);
+
+  // Chain summary bars
+  const summaryHTML = Object.entries(txResults).map(([chain, data]) => `
+    <div class="chain-bar settled">
+      <div class="chain-bar-name">${chain}</div>
+      <div class="chain-bar-amount">$${data.total.toLocaleString()}</div>
+      <div class="chain-bar-tx">${data.tx}</div>
+    </div>
+  `).join('');
+  document.getElementById('chainSummary').innerHTML = summaryHTML;
+
+  addLog('Agent', `Workflow complete: ${wf.records.length} recipients · $${totalAmount.toLocaleString()} · ${elapsed}s`);
+  document.getElementById('runStatus').textContent = `Complete — ${elapsed}s`;
+  running = false;
+  btn.disabled = false;
+}
+
+// Init
+resetUI();
+</script>
+</body>
+</html>
